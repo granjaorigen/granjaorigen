@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Granja Origen | Prueba de integración V2</title>
+<style>
+:root{color-scheme:light;--ink:#24382a;--green:#365d43;--paper:#f7f5ed;--border:#d7ded3;--muted:#526357}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}header{background:#284936;color:#fff;padding:24px 20px}header div,main{max-width:760px;margin:auto}header h1{font-size:clamp(24px,4vw,34px);margin:0}header p{margin:6px 0 0;color:#e2eadf}main{padding:20px 16px 48px}.panel{background:#fff;border:1px solid var(--border);border-radius:14px;padding:20px;margin:0 0 16px}h2{font-size:20px;margin:0 0 10px}p{margin:0 0 12px}label{display:block;font-weight:650;margin-bottom:6px}input{width:100%;border:1px solid #a6b7a7;border-radius:8px;padding:11px;font:inherit;color:inherit}button{font:inherit;font-weight:650;border:1px solid var(--green);border-radius:8px;padding:10px 16px;background:var(--green);color:#fff;cursor:pointer}button.secondary{background:white;color:var(--green)}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:3px solid #d5ad55;outline-offset:2px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.status{border-left:4px solid #a8b8a5;background:#f0f5ee;padding:12px;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere}.status[data-state=error]{border-color:#a12f25;background:#fff0eb}.status[data-state=success]{border-color:#32834b}.note{color:var(--muted);font-size:14px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-block:12px}.metric{background:#f5f7f2;border-radius:8px;padding:12px}.metric strong{display:block;font-size:26px;line-height:1.2}.metric span{font-size:13px}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:7px 0;border-bottom:1px solid var(--border)}td:last-child,th:last-child{text-align:right}caption{text-align:left;font-weight:650;padding-top:12px}code{overflow-wrap:anywhere}@media(max-width:420px){.panel{padding:16px}.actions button{width:100%}}
+</style>
+</head>
+<body>
+<header><div><h1>Granja Origen · Integración V2</h1><p>Entorno de pruebas — no es el registro público de visitantes.</p></div></header>
+<main>
+<section class="panel"><h2>1. Conectar el backend piloto</h2><p>Usa exclusivamente la URL de implementación del proyecto Apps Script V2 Piloto. No introduzcas credenciales ni la URL del servicio V4.</p>
+<label for="endpoint">URL de aplicación web del piloto</label><input id="endpoint" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+<div class="actions"><button id="connect">Comprobar conexión</button><button id="disconnect" class="secondary" disabled>Desconectar prueba</button></div>
+<p class="note">La URL permanece en memoria de esta página; no se registra ni se almacena en el navegador.</p>
+<div id="status" class="status" role="status" aria-live="polite">Sin conexión. No se ha enviado ningún registro.</div></section>
+<section class="panel"><h2>2. Verificar registro y reintentos</h2><p>Solo se enviará un registro de prueba con un nombre ficticio y correo <code>piloto.integracion@example.invalid</code>. No uses datos de visitantes reales.</p>
+<div class="actions"><button id="send" disabled>Enviar registro ficticio</button><button id="retry" class="secondary" disabled>Repetir misma solicitud</button></div><p id="receipt" class="note" aria-live="polite">Sin comprobante.</p></section>
+<section class="panel"><h2>3. Estadísticas del piloto</h2><button id="refresh" class="secondary" disabled>Actualizar estadísticas</button><div id="metrics" aria-live="polite"></div><p class="note">El conteo corresponde a registros confirmados del piloto, no a visitantes únicos. Los desgloses pequeños pueden estar agrupados u omitidos.</p></section>
+</main>
+<script>
+'use strict';
+const VERSION='2.0-piloto';
+const PROD_DEPLOYMENT='AKfycbydKKumu4GERkyhoSgAp5XnuvrFi_pl4u1UAfFcMxy_xEOW23VwpRQPgmO_bWf6bZiUdA';
+function validateEndpoint(raw){
+ const u=new URL(raw.trim());
+ if(u.protocol!=='https:'||u.hostname!=='script.google.com'||u.port||u.username||u.password||u.search||u.hash||!/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname)||u.pathname.includes(PROD_DEPLOYMENT)) throw Error('URL inválida o prohibida: usa únicamente el /exec del proyecto piloto.');
+ return u.href;
+}
+async function request(endpoint, action, payload){
+ const url=new URL(endpoint); let opts={method:'GET',credentials:'omit',cache:'no-store',redirect:'follow'};
+ if(payload){opts.method='POST';opts.body=new URLSearchParams({data:JSON.stringify({...payload,action})});}
+ else url.searchParams.set('action',action);
+ const ctrl=new AbortController();opts.signal=ctrl.signal;
+ const timer=setTimeout(()=>ctrl.abort(),20000);
+ try{
+  const response=await fetch(url.href,opts);
+  if(!response.ok) throw Error('Respuesta HTTP '+response.status);
+  const body=await response.json();
+  if(body.status!=='ok'||body.version!==VERSION) throw Error('El servicio no confirmó el piloto V2: '+(typeof body.code==='string'?body.code:'respuesta incompatible'));
+  return body;
+ }finally{clearTimeout(timer);}
+}
+async function verify(endpoint){
+ const h=await request(endpoint,'health');
+ if(h.modo!=='piloto'||h.listo!==true) throw Error('El servicio no está configurado como piloto.');
+ return h;
+}
+function fakePayload(){
+ return {requestId:crypto.randomUUID(),nombre:'Visitante ficticio integración',email:'piloto.integracion@example.invalid',telefono:'',institucion:'Institución ficticia',pais:'Chile',region:'Metropolitana',perfil:'Estudiante · Student',interes:'Validación técnica del piloto',fuente:'Prueba'};
+}
+const $=id=>document.getElementById(id);
+let endpoint=null,payload=null,busy=false,lastReceipt=null;
+function status(message,state='info'){$('status').textContent=message;$('status').dataset.state=state;}
+function controls(){
+ $('endpoint').disabled=busy||!!endpoint;$('connect').disabled=busy||!!endpoint;
+ $('disconnect').disabled=busy||!endpoint;$('send').disabled=busy||!endpoint||!!(payload&&!lastReceipt);
+ $('retry').disabled=busy||!endpoint||!payload;$('refresh').disabled=busy||!endpoint;
+}
+async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('No se pudo confirmar la operación. '+(e.name==='AbortError'?'Tiempo de espera agotado.':e.message)+' Si se envió un registro, usa “Repetir misma solicitud” para evitar duplicados. No se declarará éxito sin respuesta del servidor.','error');}finally{busy=false;controls();}}
+function renderStats(data){
+ const s=data.estadisticas;if(!s||!Number.isInteger(s.registros)||s.registros<0)throw Error('Estadísticas incompatibles.');
+ const root=$('metrics');root.replaceChildren();
+ const grid=document.createElement('div');grid.className='stats';
+ for(const [k,label] of [['registros','Registros'],['paises','Países'],['regiones','Regiones'],['institucionesDeclaradas','Instituciones declaradas']]){
+  const n=s[k];if(!Number.isInteger(n)||n<0)throw Error('Indicador inválido.');
+  const item=document.createElement('div');item.className='metric';
+  const strong=document.createElement('strong');strong.textContent=String(n);
+  const span=document.createElement('span');span.textContent=label;item.append(strong,span);grid.append(item);
+ }
+ root.append(grid);
+ for(const [key,label] of [['porPais','País'],['porRegion','Región'],['porPerfil','Perfil']]){
+  const table=document.createElement('table');const caption=document.createElement('caption');caption.textContent=label;table.append(caption);
+  const entries=Object.entries(s[key]||{});if(!entries.length){const tr=table.insertRow();tr.insertCell().textContent='Sin desglose publicable';}
+  for(const [name,count] of entries){if(!Number.isInteger(count)||count<0)continue;const tr=table.insertRow();tr.insertCell().textContent=name;tr.insertCell().textContent=String(count);}
+  root.append(table);
+ }
+}
+async function submit(){
+ await verify(endpoint);
+ const r=await request(endpoint,'registrarVisitante',payload);
+ if(typeof r.registroId!=='string'||!r.registroId.startsWith('REG-')||r.requestId!==payload.requestId||typeof r.duplicado!=='boolean')throw Error('Comprobante inválido.');
+ if(lastReceipt&&r.registroId!==lastReceipt.registroId)throw Error('La repetición devolvió otro identificador.');
+ if(lastReceipt&&r.duplicado!==true)throw Error('La repetición no fue reconocida como duplicada.');
+ lastReceipt=r;
+ $('receipt').textContent='Comprobante: '+r.registroId+' · '+(r.duplicado?'Solicitud repetida reconocida, sin fila nueva':'Nuevo registro confirmado');
+ status(r.duplicado?'Reintento reconocido correctamente.':'Registro confirmado por el servidor.','success');
+}
+$('connect').addEventListener('click',()=>run(async()=>{const u=validateEndpoint($('endpoint').value);await verify(u);endpoint=u;status('Conexión piloto verificada. Puedes enviar un registro ficticio.','success');}));
+$('disconnect').addEventListener('click',()=>{endpoint=null;payload=null;lastReceipt=null;$('endpoint').value='';$('receipt').textContent='Sin comprobante.';$('metrics').replaceChildren();status('Prueba desconectada. Esto no revoca permisos ni elimina registros ya guardados.');controls();});
+$('send').addEventListener('click',()=>run(async()=>{payload=fakePayload();lastReceipt=null;$('receipt').textContent='Pendiente de confirmación.';await submit();}));
+$('retry').addEventListener('click',()=>run(submit));
+$('refresh').addEventListener('click',()=>run(async()=>{await verify(endpoint);renderStats(await request(endpoint,'obtenerEstadisticas'));status('Estadísticas confirmadas por el piloto.','success');}));
+controls();
+</script>
+</body>
+</html>
