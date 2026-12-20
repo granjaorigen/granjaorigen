@@ -28,7 +28,7 @@ const VERSION='2.0-piloto';
 const PROD_DEPLOYMENT='AKfycbydKKumu4GERkyhoSgAp5XnuvrFi_pl4u1UAfFcMxy_xEOW23VwpRQPgmO_bWf6bZiUdA';
 function validateEndpoint(raw){
  const u=new URL(raw.trim());
- if(u.protocol!=='https:'||u.hostname!=='script.google.com'||u.port||u.username||u.password||u.search||u.hash||!/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname)||u.pathname.includes(PROD_DEPLOYMENT)) throw Error('URL inválida o prohibida: usa únicamente el /exec del proyecto piloto.');
+ if(u.protocol!=='https:'||u.hostname!=='script.google.com'||u.port||u.username||u.password||u.search||u.hash||!/^(?:\/a\/macros\/fundacionorigen\.cl|\/macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname)||u.pathname.includes(PROD_DEPLOYMENT)) throw Error('URL inválida o prohibida: usa únicamente el /exec del proyecto piloto.');
  return u.href;
 }
 async function request(endpoint, action, payload){
