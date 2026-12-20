@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Circuito Agroecológico Digital · Granja Origen</title>
+<style>
+:root{color-scheme:light;--paper:#faf6ef;--ink:#292319;--green:#31533b;--line:#d7ddce;--muted:#625f55}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header{background:#fffdf8;border-bottom:1px solid var(--line)}header div,main,footer{max-width:850px;margin:auto;padding:16px 24px}
+header div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font:700 20px Georgia,serif;color:var(--green)}h1,h2,h3{font-family:Georgia,serif;line-height:1.15;margin:0 0 15px}h1{font-size:clamp(35px,7vw,58px);max-width:650px}h2{font-size:30px}h3{font-size:22px}
+main{padding-top:28px;padding-bottom:42px}.banner{padding:12px 16px;border:1px solid #ddbc83;background:#fff3d9;border-radius:9px;font-size:.9rem;margin-bottom:24px}
+.panel{background:#fffdf8;border:1px solid var(--line);padding:clamp(18px,4vw,30px);border-radius:16px;margin:20px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.option{border:1px solid var(--line);border-radius:12px;padding:20px;background:#fffdf8}.option p{color:var(--muted)}
+button{min-height:46px;border:1px solid var(--green);border-radius:8px;padding:10px 16px;font:inherit;font-weight:650;cursor:pointer;background:var(--green);color:white}button.secondary{background:transparent;color:var(--green)}button:disabled{opacity:.65;cursor:not-allowed}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #bc8a36;outline-offset:3px}button[aria-pressed=true]{background:var(--green);color:#fff}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.actions button{flex:1 1 180px}
+fieldset{border:0;margin:0;padding:0}label{display:block;font-weight:600;margin:12px 0 5px}input[type=number]{width:100%;padding:12px;border:1px solid #aeb7a7;background:white;font:inherit;border-radius:8px}input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--green)}.check{display:flex;gap:12px;align-items:flex-start;font-weight:600}
+.small{font-size:.9rem;color:var(--muted)}.step{color:var(--green);font-size:.9rem;font-weight:650;margin-bottom:15px}.map{background:#eaf0e5;border:1px dashed #97a68c;border-radius:12px;padding:28px 20px;margin:15px 0;text-align:center}.map p{margin-bottom:0}
+details{border-bottom:1px solid var(--line);padding:13px 0}summary{font-weight:650;cursor:pointer;color:var(--green)}details p{margin:8px 0}.filter{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}footer{border-top:1px solid var(--line);font-size:.9rem;color:var(--muted)}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div><span class="brand">Granja Origen</span><nav aria-label="Idioma"><button type="button" class="secondary" id="es" aria-pressed="true">ES</button> <button type="button" class="secondary" id="en" aria-pressed="false">EN</button></nav></div></header>
+<main id="app"></main>
+<footer id="footer"></footer>
+<script>
+'use strict';
+// Prototype only. No backend calls, personal data, coordinates, or persistent storage.
+const dict = {
+ es:{
+  banner:'Prototipo de desarrollo · No autoriza el ingreso ni indica caminos habilitados.',
+  title:'Circuito Agroecológico Digital',intro:'Una experiencia para descubrir cómo se relacionan la educación, la producción de alimentos y la regeneración ecológica en Fundación Origen.',
+  public:'Recorrido público autoguiado',publicdesc:'Para quienes desean conocer la granja por su cuenta. La entrada será por Mercado Origen, únicamente durante el horario de ingreso habilitado y cuando el circuito esté abierto.',
+  start:'Simular una visita',internal:'Recorrido interno',internaldesc:'Reservado para actividades institucionales y educativas autorizadas. No se muestran rutas ni accesos internos en esta página pública.',locked:'Acceso no habilitado',
+  guided:'¿Buscas una visita guiada?',guideddesc:'Las visitas coordinadas con acompañamiento del equipo de la granja son una modalidad diferente. Se mantienen en el formulario habitual del sitio.',
+  step:'Paso',register:'Identificación del visitante',regdesc:'En la versión operativa se utilizará el registro de visitantes de granjaorigen.cl. Esta demostración no solicita nombres, correos ni teléfonos, ni guarda registros.',
+  adults:'Personas adultas (18+)',minors:'Menores de edad',groupnote:'Los menores deben permanecer acompañados por una persona adulta responsable durante toda la visita.',
+  next:'Continuar',back:'Volver',protocol:'Protocolo de visita',protointro:'Antes de comenzar, acepta las normas de cuidado y seguridad.',
+  rules:['Ingresar y finalizar por Mercado Origen y respetar horarios, señalización y cierres temporales.','Permanecer solo en senderos y zonas públicas habilitadas. No ingresar a la escuela ni a espacios escolares, de trabajo o de uso interno.','Respetar la privacidad de estudiantes y trabajadores: no fotografiar ni grabar a menores de edad.','No entrar a corrales ni alimentar, tocar o perseguir animales sin autorización. Mantener distancia de colmenas y no ingresar al apiario.','Mantenerse lejos de canales, estanques, zanjas, maquinaria y cercos eléctricos. Caminar con atención por terrenos irregulares.','Los menores deben estar siempre bajo supervisión adulta. No abandonar el sendero para seguir el GPS.','Ante una emergencia o duda, detener el recorrido y avisar al personal de Mercado Origen; si hay peligro inmediato, contactar a los servicios de emergencia.'],
+  accept:'He leído las normas y comprendo que este es solo un recorrido simulado.',open:'Ver recorrido de demostración',
+  explore:'Explora la granja',exploredesc:'Estas son posibles estaciones educativas. Su inclusión y acceso desde el recorrido público deberán validarse en terreno.',
+  map:'Mapa en preparación',mapdesc:'Pendiente: levantamiento de coordenadas, trazado de senderos, zonas de exclusión y revisión de seguridad. Google Earth se incorporará después de la validación.',
+  filter:'Filtrar por tema',all:'Todas',food:'Producción',cycle:'Circularidad',land:'Regeneración',edu:'Educación',
+  viewing:'Estación propuesta · Acceso por validar',return:'Finalizar demostración',done:'Demostración finalizada',donedesc:'En la versión operativa, el recorrido termina en Mercado Origen. No se ha registrado ninguna visita ni se han enviado datos.',
+  restart:'Volver al inicio',footer:'Fundación Origen · Granjas Agroecológicas del Mañana · Prototipo de desarrollo',invalid:'Indica al menos una persona adulta y una cantidad válida de participantes.'
+ },
+ en:{
+  banner:'Development prototype · Does not permit entry or identify approved paths.',
+  title:'Digital Agroecological Circuit',intro:'Discover how education, food production and ecological regeneration come together at Fundación Origen.',
+  public:'Self-guided public visit',publicdesc:'Explore independently. Entry will be through Mercado Origen, only during authorized opening hours and when the circuit is open.',
+  start:'Simulate a visit',internal:'Internal circuit',internaldesc:'Reserved for authorized institutional and educational activities. No internal routes or access points are shown on this public page.',locked:'Access unavailable',
+  guided:'Looking for a guided visit?',guideddesc:'Visits arranged with a member of the farm team are a separate option. The existing website booking form remains unchanged.',
+  step:'Step',register:'Visitor identification',regdesc:'The operational version will use the existing granjaorigen.cl visitor registration. This demo asks for no names, emails or phone numbers and saves no records.',
+  adults:'Adults (18+)',minors:'Children and teenagers',groupnote:'Minors must remain with a responsible adult throughout the visit.',
+  next:'Continue',back:'Back',protocol:'Visitor safety protocol',protointro:'Read and accept the safety rules before starting.',
+  rules:['Enter and finish at Mercado Origen; respect opening hours, signs and temporary closures.','Stay on approved public paths and areas. Do not enter school, work or internal spaces.','Respect the privacy of students and staff; do not photograph or record minors.','Do not enter animal enclosures or feed, touch or chase animals without permission. Keep away from beehives and the apiary.','Keep away from irrigation channels, ponds, ditches, machinery and electric fences. Watch for uneven ground.','Minors must be supervised by an adult at all times. Never leave the path to follow GPS.','If there is an emergency or doubt, stop and alert Mercado Origen staff; contact emergency services if there is immediate danger.'],
+  accept:'I have read the rules and understand this is a simulated visit only.',open:'View demonstration circuit',
+  explore:'Explore the farm',exploredesc:'These are possible educational stations. Their inclusion and access along the public route must be verified on site.',
+  map:'Map in preparation',mapdesc:'Coordinates, approved trails, exclusion zones and safety review are pending. Google Earth will be integrated after validation.',
+  filter:'Filter by topic',all:'All',food:'Production',cycle:'Circularity',land:'Regeneration',edu:'Education',
+  viewing:'Proposed station · Access not verified',return:'Finish demonstration',done:'Demonstration complete',donedesc:'The operational circuit ends at Mercado Origen. No visit has been recorded and no information was sent.',
+  restart:'Back to start',footer:'Fundación Origen · Farms of Tomorrow · Development prototype',invalid:'Enter at least one adult and valid participant counts.'
+ }
+};
+const stations = [
+ ['food','Huertos agroecológicos','Agroecological gardens','Diversidad de cultivos y cuidado del suelo.','Crop diversity and soil care.'],
+ ['food','Invernadero','Greenhouse','Producción bajo condiciones protegidas.','Growing under protected conditions.'],
+ ['food','Sistema caprino','Goat production system','Rol del ganado en el sistema productivo integrado.','The role of livestock in an integrated farming system.'],
+ ['food','Gallinas en pastoreo','Pastured hens','Manejo animal y relación con las praderas.','Animal management and links to pasture.'],
+ ['cycle','Compostaje','Composting','Transformación de residuos orgánicos en recursos para el suelo.','Turning organic residues into soil resources.'],
+ ['cycle','Biodigestión','Anaerobic digestion','Aprovechamiento de residuos mediante biodigestión.','Making use of residues through anaerobic digestion.'],
+ ['cycle','Reutilización de aguas grises','Greywater reuse','Uso responsable de los recursos hídricos.','Responsible use of water resources.'],
+ ['land','Praderas regenerativas','Regenerative pastures','Manejo del pastoreo y salud ecológica.','Grazing management and ecological health.'],
+ ['land','Viñedo','Vineyard','Diversidad y manejo de un cultivo permanente.','Diversity and management of a perennial crop.'],
+ ['edu','Educación agroecológica','Agroecological education','Contenido interpretativo sin acceso a espacios escolares.','Interpretive content without access to school areas.']
+];
+const state={lang:'es',page:0,adults:1,minors:0,accepted:false,filter:'all'};
+const el=document.getElementById('app');
+const t=()=>dict[state.lang];
+const validGroup=(a,m)=>Number.isSafeInteger(a)&&a>=1&&Number.isSafeInteger(m)&&m>=0;
+function go(page){state.page=page;render();window.scrollTo(0,0);document.getElementById('heading').focus();}
+function render(){
+ const d=t();document.documentElement.lang=state.lang;
+ document.getElementById('es').setAttribute('aria-pressed',String(state.lang==='es'));
+ document.getElementById('en').setAttribute('aria-pressed',String(state.lang==='en'));
+ document.getElementById('footer').textContent=d.footer;
+ const title=[d.title,d.register,d.protocol,d.explore,d.done][state.page];
+ let body='';
+ if(state.page===0)body=`<p>${d.intro}</p><div class="grid"><section class="option"><h2>${d.public}</h2><p>${d.publicdesc}</p><button id="start">${d.start}</button></section><section class="option"><h2>${d.internal}</h2><p>${d.internaldesc}</p><button disabled>${d.locked}</button></section></div><section class="panel"><h3>${d.guided}</h3><p>${d.guideddesc}</p></section>`;
+ if(state.page===1)body=`<form class="panel" id="group"><p>${d.regdesc}</p><div class="grid"><div><label for="adults">${d.adults}</label><input id="adults" type="number" min="1" step="1" value="${state.adults}" required></div><div><label for="minors">${d.minors}</label><input id="minors" type="number" min="0" step="1" value="${state.minors}" required></div></div><p class="small">${d.groupnote}</p><p role="alert" id="error" hidden>${d.invalid}</p><div class="actions"><button type="button" class="secondary" id="back">${d.back}</button><button type="submit">${d.next}</button></div></form>`;
+ if(state.page===2)body=`<section class="panel"><p>${d.protointro}</p><ul>${d.rules.map(r=>`<li>${r}</li>`).join('')}</ul><label class="check"><input type="checkbox" id="accept" ${state.accepted?'checked':''}><span>${d.accept}</span></label><div class="actions"><button class="secondary" id="back">${d.back}</button><button id="open" ${state.accepted?'':'disabled'}>${d.open}</button></div></section>`;
+ if(state.page===3)body=`<p>${d.exploredesc}</p><section class="map"><h2>${d.map}</h2><p>${d.mapdesc}</p></section><section class="panel"><p class="small">${d.filter}</p><div class="filter">${['all','food','cycle','land','edu'].map(k=>`<button class="secondary" data-filter="${k}" aria-pressed="${state.filter===k}">${d[k]}</button>`).join('')}</div><div>${stations.filter(s=>state.filter==='all'||state.filter===s[0]).map(s=>`<details><summary>${s[state.lang==='es'?1:2]}</summary><p>${s[state.lang==='es'?3:4]}</p><p class="small">${d.viewing}</p></details>`).join('')}</div><div class="actions"><button class="secondary" id="back">${d.back}</button><button id="finish">${d.return}</button></div></section>`;
+ if(state.page===4)body=`<section class="panel"><p>${d.donedesc}</p><button id="restart">${d.restart}</button></section>`;
+ el.innerHTML=`<div class="banner" role="note">${d.banner}</div>${state.page>0&&state.page<4?`<p class="step">${d.step} ${state.page} / 3</p>`:''}<h1 id="heading" tabindex="-1">${title}</h1>${body}`;
+ const on=(id,event,fn)=>document.getElementById(id)?.addEventListener(event,fn);
+ on('start','click',()=>go(1));on('back','click',()=>go(state.page-1));
+ on('adults','input',e=>state.adults=e.target.valueAsNumber);
+ on('minors','input',e=>state.minors=e.target.valueAsNumber);
+ on('group','submit',e=>{e.preventDefault();if(!validGroup(state.adults,state.minors)){document.getElementById('error').hidden=false;return;}state.accepted=false;go(2);});
+ on('accept','change',e=>{state.accepted=e.target.checked;document.getElementById('open').disabled=!state.accepted;});
+ on('open','click',()=>{if(state.accepted&&validGroup(state.adults,state.minors))go(3);});
+ document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{state.filter=b.dataset.filter;render();document.querySelector('[data-filter="'+state.filter+'"]').focus();}));
+ on('finish','click',()=>go(4));
+ on('restart','click',()=>{Object.assign(state,{adults:1,minors:0,accepted:false,filter:'all'});go(0);});
+}
+for(const lang of ['es','en'])document.getElementById(lang).addEventListener('click',()=>{state.lang=lang;render();});
+render();
+</script>
+<noscript>Esta demostración requiere JavaScript. This demonstration requires JavaScript.</noscript>
+</body>
+</html>
