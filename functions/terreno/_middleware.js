@@ -47,6 +47,55 @@ async function boundedForm(request) {
     const p=new URLSearchParams(new TextDecoder().decode(bytes));return p.getAll("key").length===1?p.get("key"):null;
   }catch{return null;}
 }
+
+// Isolated demo sync only. Never publishes to the visitor map.
+const DEMO_TABLE="terreno_piloto_registros";
+const MAX_PAYLOAD=1500000;
+const validId=id=>typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+const finite=(x,min,max)=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
+const validFix=p=>p&&finite(p.lat,-90,90)&&finite(p.lon,-180,180)&&finite(p.accuracy,0,10000)&&finite(p.ts,0,8640000000000000);
+const validDate=s=>typeof s==="string"&&s.length<=40&&Number.isFinite(Date.parse(s));
+const validRecord=r=>{
+  if(!r||r.demo!==true||!validId(r.id)||typeof r.name!=="string"||!r.name.trim()||r.name.length>120||!validDate(r.created))return false;
+  if(r.type==="point")return r.status==="pendiente"&&["nuevo","confirmacion","correccion","riesgo","observacion"].includes(r.kind)&&validFix(r.fix)&&typeof r.notes==="string"&&r.notes.length<=2000&&(r.reference===null||(typeof r.reference==="string"&&r.reference.length<=160))&&Array.isArray(r.photos)&&r.photos.length<=3&&r.photos.every(p=>typeof p==="string"&&p.length<=450000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(p));
+  if(r.type==="track")return r.status==="terminado"&&Array.isArray(r.segments)&&r.segments.length<=500&&r.segments.reduce((n,s)=>n+(Array.isArray(s)?s.length:10001),0)<=10000&&r.segments.every(s=>Array.isArray(s)&&s.length>0&&s.every(validFix));
+  return false;
+};
+async function boundedJSON(request){
+  if(!(request.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json")||Number(request.headers.get("Content-Length"))>MAX_PAYLOAD)return null;
+  const reader=request.body?.getReader();if(!reader)return null;
+  const chunks=[];let total=0;try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>MAX_PAYLOAD){await reader.cancel();return null;}chunks.push(value);}
+  const buf=new Uint8Array(total);let i=0;for(const c of chunks){buf.set(c,i);i+=c.length;}return JSON.parse(new TextDecoder().decode(buf));}catch{return null;}
+}
+async function demoSync(request,url,env,path,sameOrigin) {
+  if(!env.TERRENO_DB)return json({ok:false,error:"not_bound"},503);
+  const db=env.TERRENO_DB, root=PREFIX+"/api/demo-records";
+  if(path!==root&&!path.startsWith(root+"/"))return json({ok:false,error:"not_found"},404);
+  if(request.method==="POST"&&(path!==root||!sameOrigin))return json({ok:false,error:"not_allowed"},403);
+  if(!["GET","POST"].includes(request.method))return json({ok:false,error:"method_not_allowed"},405);
+  try {
+    await db.prepare("CREATE TABLE IF NOT EXISTS "+DEMO_TABLE+" (id TEXT PRIMARY KEY, type TEXT NOT NULL, name TEXT NOT NULL, created TEXT NOT NULL, saved TEXT NOT NULL, digest TEXT NOT NULL, payload TEXT NOT NULL)").run();
+    if(request.method==="POST"){
+      const r=await boundedJSON(request);if(!validRecord(r))return json({ok:false,error:"invalid_demo_record"},400);
+      const payload=JSON.stringify(r);if(enc.encode(payload).length>MAX_PAYLOAD)return json({ok:false,error:"too_large"},413);
+      const digest=b64(await crypto.subtle.digest("SHA-256",enc.encode(payload)));
+      const existing=await db.prepare("SELECT digest FROM "+DEMO_TABLE+" WHERE id=?").bind(r.id).first();
+      if(existing)return existing.digest===digest?json({ok:true,id:r.id,duplicate:true}):json({ok:false,error:"conflict"},409);
+      const n=await db.prepare("SELECT COUNT(*) AS n FROM "+DEMO_TABLE).first();if(n.n>=100)return json({ok:false,error:"demo_limit"},409);
+      await db.prepare("INSERT OR IGNORE INTO "+DEMO_TABLE+" (id,type,name,created,saved,digest,payload) VALUES (?,?,?,?,?,?,?)").bind(r.id,r.type,r.name,r.created,new Date().toISOString(),digest,payload).run();
+      const found=await db.prepare("SELECT digest FROM "+DEMO_TABLE+" WHERE id=?").bind(r.id).first();
+      return found?.digest===digest?json({ok:true,id:r.id}):json({ok:false,error:"conflict"},409);
+    }
+    if(path===root){
+      const rows=await db.prepare("SELECT id,type,name,created,saved FROM "+DEMO_TABLE+" ORDER BY saved DESC LIMIT 100").all();
+      return json({ok:true,records:rows.results||[]});
+    }
+    const id=path.slice(root.length+1);if(!validId(id))return json({ok:false,error:"not_found"},404);
+    const row=await db.prepare("SELECT payload FROM "+DEMO_TABLE+" WHERE id=?").bind(id).first();
+    return row?json({ok:true,record:JSON.parse(row.payload)}):json({ok:false,error:"not_found"},404);
+  }catch{return json({ok:false,error:"database_unavailable"},503);}
+}
+
 export async function onRequest(context) {
   const {request,env}=context;
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
@@ -71,6 +120,7 @@ export async function onRequest(context) {
   }
   if(!auth)return api?json({ok:false,error:"unauthorized"},401):redirect(PREFIX+"/login");
   if(api) {
+    if(path===PREFIX+"/api/demo-records"||path.startsWith(PREFIX+"/api/demo-records/"))return demoSync(request,url,env,path,sameOrigin);
     if(path!==PREFIX+"/api/status"||request.method!=="GET")return json({ok:false,error:"not_found"},404);
     try { if(!env.TERRENO_DB)return json({ok:false,auth:true,database:"not_bound"},503);const row=await env.TERRENO_DB.prepare("SELECT 1 AS ready").first();return json({ok:row?.ready===1,auth:true,database:row?.ready===1?"ready":"unavailable"}); }
     catch{return json({ok:false,auth:true,database:"unavailable"},503);}
