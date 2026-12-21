@@ -8,7 +8,7 @@ const keyPattern = /^[A-Za-z0-9_-]{43,128}$/;
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const unb64 = text => Uint8Array.from(atob(text.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-text.length%4)%4)), c=>c.charCodeAt(0));
 function headers(extra={}) {
-  return new Headers({"Cache-Control":"no-store, private","Pragma":"no-cache","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Permissions-Policy":"geolocation=(self), camera=(self), microphone=(self)",...extra});
+  return new Headers({"Cache-Control":"no-store, private","Pragma":"no-cache","Referrer-Policy":"same-origin","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Permissions-Policy":"geolocation=(self), camera=(self), microphone=(self)",...extra});
 }
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:headers({"Content-Type":"application/json; charset=utf-8"})});
 const redirect=(where,cookie)=>new Response(null,{status:303,headers:headers({Location:where,...(cookie?{"Set-Cookie":cookie}:{})})});
