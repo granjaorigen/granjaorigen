@@ -55,8 +55,8 @@ const validId=id=>typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 const finite=(x,min,max)=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
 const validFix=p=>p&&finite(p.lat,-90,90)&&finite(p.lon,-180,180)&&finite(p.accuracy,0,10000)&&finite(p.ts,0,8640000000000000);
 const validDate=s=>typeof s==="string"&&s.length<=40&&Number.isFinite(Date.parse(s));
-const validRecord=r=>{
-  if(!r||r.demo!==true||!validId(r.id)||typeof r.name!=="string"||!r.name.trim()||r.name.length>120||!validDate(r.created))return false;
+const validRecord=(r,demo=true)=>{
+  if(!r||(demo?r.demo!==true:(r.demo!==undefined&&r.demo!==false))||!validId(r.id)||typeof r.name!=="string"||!r.name.trim()||r.name.length>120||!validDate(r.created))return false;
   if(r.type==="point")return r.status==="pendiente"&&["nuevo","confirmacion","correccion","riesgo","observacion"].includes(r.kind)&&validFix(r.fix)&&typeof r.notes==="string"&&r.notes.length<=2000&&(r.reference===null||(typeof r.reference==="string"&&r.reference.length<=160))&&Array.isArray(r.photos)&&r.photos.length<=3&&r.photos.every(p=>typeof p==="string"&&p.length<=450000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(p));
   if(r.type==="track")return r.status==="terminado"&&Array.isArray(r.segments)&&r.segments.length<=500&&r.segments.reduce((n,s)=>n+(Array.isArray(s)?s.length:10001),0)<=10000&&r.segments.every(s=>Array.isArray(s)&&s.length>0&&s.every(validFix));
   return false;
@@ -96,6 +96,61 @@ async function demoSync(request,url,env,path,sameOrigin) {
   }catch{return json({ok:false,error:"database_unavailable"},503);}
 }
 
+
+// Private field records: separate from test data; immutable content and independent review status.
+const REAL_TABLE="terreno_registros_reales";
+const STORAGE_CAP=200000000;
+const RECORD_CAP=1000;
+function normalizeReal(r){
+  if(!validRecord(r,false))return null;
+  const point=p=>({lon:p.lon,lat:p.lat,accuracy:p.accuracy,ts:p.ts});
+  const common={id:r.id,type:r.type,name:r.name,created:r.created,status:r.status,demo:false};
+  if(r.type==="point"){
+    if(r.fix.accuracy>20||(["confirmacion","correccion"].includes(r.kind)&&!r.reference))return null;
+    return {...common,kind:r.kind,reference:r.reference,notes:r.notes,fix:point(r.fix),photos:r.photos};
+  }
+  if(!r.segments.length||!r.segments.every(s=>s.every(p=>p.accuracy<=20)))return null;
+  return {...common,updated:validDate(r.updated)?r.updated:r.created,segments:r.segments.map(s=>s.map(point))};
+}
+async function realSync(request,url,env,path,sameOrigin){
+  if(!env.TERRENO_DB)return json({ok:false,error:"not_bound"},503);
+  const db=env.TERRENO_DB,root=PREFIX+"/api/real-records",tail=path===root?"":path.slice(root.length+1);
+  const review=tail.endsWith("/review"),id=review?tail.slice(0,-7):tail;
+  if(tail&&!validId(id))return json({ok:false,error:"not_found"},404);
+  if(!["GET","POST"].includes(request.method))return json({ok:false,error:"method_not_allowed"},405);
+  if(request.method==="POST"&&(!sameOrigin||(tail&&!review)))return json({ok:false,error:"not_allowed"},403);
+  try{
+    await db.prepare("CREATE TABLE IF NOT EXISTS "+REAL_TABLE+" (id TEXT PRIMARY KEY, type TEXT NOT NULL, name TEXT NOT NULL, created TEXT NOT NULL, saved TEXT NOT NULL, digest TEXT NOT NULL, bytes INTEGER NOT NULL, payload TEXT NOT NULL, review TEXT NOT NULL DEFAULT 'pendiente', reviewed TEXT)").run();
+    if(request.method==="POST"&&review){
+      const body=await boundedJSON(request);
+      if(!body||!["pendiente","validado","requiere_revision"].includes(body.review))return json({ok:false,error:"invalid_review"},400);
+      const existing=await db.prepare("SELECT id FROM "+REAL_TABLE+" WHERE id=?").bind(id).first();
+      if(!existing)return json({ok:false,error:"not_found"},404);
+      await db.prepare("UPDATE "+REAL_TABLE+" SET review=?,reviewed=? WHERE id=?").bind(body.review,new Date().toISOString(),id).run();
+      return json({ok:true,id,review:body.review});
+    }
+    if(request.method==="POST"){
+      const r=normalizeReal(await boundedJSON(request));if(!r)return json({ok:false,error:"invalid_real_record"},400);
+      const payload=JSON.stringify(r),bytes=enc.encode(payload).length;
+      if(bytes>MAX_PAYLOAD)return json({ok:false,error:"too_large"},413);
+      const digest=b64(await crypto.subtle.digest("SHA-256",enc.encode(payload)));
+      const existing=await db.prepare("SELECT digest FROM "+REAL_TABLE+" WHERE id=?").bind(r.id).first();
+      if(existing)return existing.digest===digest?json({ok:true,id:r.id,duplicate:true}):json({ok:false,error:"conflict"},409);
+      await db.prepare("INSERT OR IGNORE INTO "+REAL_TABLE+" (id,type,name,created,saved,digest,bytes,payload) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COALESCE(SUM(bytes),0) FROM "+REAL_TABLE+")+?<=? AND (SELECT COUNT(*) FROM "+REAL_TABLE+")<?").bind(r.id,r.type,r.name,r.created,new Date().toISOString(),digest,bytes,payload,bytes,STORAGE_CAP,RECORD_CAP).run();
+      const found=await db.prepare("SELECT digest FROM "+REAL_TABLE+" WHERE id=?").bind(r.id).first();
+      return found?found.digest===digest?json({ok:true,id:r.id}):json({ok:false,error:"conflict"},409):json({ok:false,error:"storage_limit"},409);
+    }
+    if(review)return json({ok:false,error:"not_found"},404);
+    if(!tail){
+      const result=await db.prepare("SELECT id,type,name,created,saved,review,reviewed,bytes FROM "+REAL_TABLE+" ORDER BY saved DESC LIMIT 1000").all();
+      const records=result.results||[];
+      return json({ok:true,records,bytes:records.reduce((n,r)=>n+r.bytes,0),capacity:STORAGE_CAP,recordCapacity:RECORD_CAP});
+    }
+    const row=await db.prepare("SELECT payload,review,reviewed FROM "+REAL_TABLE+" WHERE id=?").bind(id).first();
+    return row?json({ok:true,record:JSON.parse(row.payload),review:row.review,reviewed:row.reviewed}):json({ok:false,error:"not_found"},404);
+  }catch{return json({ok:false,error:"database_unavailable"},503);}
+}
+
 export async function onRequest(context) {
   const {request,env}=context;
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
@@ -120,6 +175,7 @@ export async function onRequest(context) {
   }
   if(!auth)return api?json({ok:false,error:"unauthorized"},401):redirect(PREFIX+"/login");
   if(api) {
+    if(path===PREFIX+"/api/real-records"||path.startsWith(PREFIX+"/api/real-records/"))return realSync(request,url,env,path,sameOrigin);
     if(path===PREFIX+"/api/demo-records"||path.startsWith(PREFIX+"/api/demo-records/"))return demoSync(request,url,env,path,sameOrigin);
     if(path!==PREFIX+"/api/status"||request.method!=="GET")return json({ok:false,error:"not_found"},404);
     try { if(!env.TERRENO_DB)return json({ok:false,auth:true,database:"not_bound"},503);const row=await env.TERRENO_DB.prepare("SELECT 1 AS ready").first();return json({ok:row?.ready===1,auth:true,database:row?.ready===1?"ready":"unavailable"}); }
