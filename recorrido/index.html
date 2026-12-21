@@ -341,6 +341,7 @@ details p{margin:8px 0}
 .nav{padding:0 20px}.nav-logo{font-size:.95rem}.nav-right{gap:10px}.nav .nav-cta{display:none}.wrap{padding:0 24px}.hero{min-height:320px}.hero-content{padding:36px 0}.hero h1{font-size:clamp(2.5rem,9vw,3.5rem)}.hero-kicker{font-size:.58rem;letter-spacing:.10em}.hero-sub{font-size:.93rem}.grid{grid-template-columns:1fr;gap:16px}.landing{padding:24px 0 44px}.option,.panel{padding:24px}.flow-wrap{padding:30px 20px 48px}.footer-bottom{flex-direction:column;align-items:flex-start}.option .btn-primary,.guided-action{width:100%;min-width:0;white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+.live-map{margin:18px -8px 12px}.live-map iframe{width:100%;border:0;display:block;height:850px;background:var(--s050)}@media(max-width:768px){.live-map{margin-left:-12px;margin-right:-12px}}
 </style>
 </head>
 <body>
@@ -352,7 +353,7 @@ details p{margin:8px 0}
 <footer><div class="wrap"><div class="ft-brand"><h3>Granjas Agroecológicas del Mañana</h3><p id="footer-note"></p><div class="ft-code">FIA PYT-2024-0454 · Pirque, Chile</div></div><div class="footer-bottom"><a href="https://granjaorigen.cl/">granjaorigen.cl</a><a href="https://granjaorigen.cl/#solicitar-visita" id="guide-nav">Solicitar visita guiada</a><a href="https://fundacionorigen.cl/">fundacionorigen.cl</a></div></div></footer>
 <script>
 'use strict';
-// Prototype only. No backend calls, personal data, coordinates, or persistent storage.
+// Development pilot only. No backend calls, visitor records or persistent location storage.
 const dict = {
  es:{
   banner:'Prototipo de desarrollo · No autoriza el ingreso ni indica caminos habilitados.',
@@ -364,7 +365,7 @@ const dict = {
   next:'Continuar',back:'Volver',protocol:'Protocolo de visita',protointro:'Antes de comenzar, acepta las normas de cuidado y seguridad.',
   rules:['Ingresar y finalizar por Mercado Origen y respetar horarios, señalización y cierres temporales.','Permanecer solo en senderos y zonas públicas habilitadas. No ingresar a la escuela ni a espacios escolares, de trabajo o de uso interno.','Respetar la privacidad de estudiantes y trabajadores: no fotografiar ni grabar a menores de edad.','No entrar a corrales ni alimentar, tocar o perseguir animales sin autorización. Mantener distancia de colmenas y no ingresar al apiario.','Mantenerse lejos de canales, estanques, zanjas, maquinaria y cercos eléctricos. Caminar con atención por terrenos irregulares.','Los menores deben estar siempre bajo supervisión adulta. No abandonar el sendero para seguir el GPS.','Ante una emergencia o duda, detener el recorrido y avisar al personal de Mercado Origen; si hay peligro inmediato, contactar a los servicios de emergencia.'],
   accept:'He leído las normas y comprendo que este es solo un recorrido simulado.',open:'Ver recorrido de demostración',
-  explore:'Explora la granja',exploredesc:'Estas son posibles estaciones educativas. Su inclusión y acceso desde el recorrido público deberán validarse en terreno.',
+  explore:'Explora la granja',exploredesc:'Explora la red de senderos a tu ritmo. Los caminos son complementarios y puedes regresar por el mismo. Carga localmente tu KML para probar la cartografía. El mapa no autoriza el ingreso.',
   map:'Mapa en preparación',mapdesc:'Pendiente: levantamiento de coordenadas, trazado de senderos, zonas de exclusión y revisión de seguridad. Google Earth se incorporará después de la validación.',
   filter:'Filtrar por tema',all:'Todas',food:'Producción',cycle:'Circularidad',land:'Regeneración',edu:'Educación',
   viewing:'Estación propuesta · Acceso por validar',return:'Finalizar demostración',done:'Demostración finalizada',donedesc:'En la versión operativa, el recorrido termina en Mercado Origen. No se ha registrado ninguna visita ni se han enviado datos.',
@@ -380,7 +381,7 @@ const dict = {
   next:'Continue',back:'Back',protocol:'Visitor safety protocol',protointro:'Read and accept the safety rules before starting.',
   rules:['Enter and finish at Mercado Origen; respect opening hours, signs and temporary closures.','Stay on approved public paths and areas. Do not enter school, work or internal spaces.','Respect the privacy of students and staff; do not photograph or record minors.','Do not enter animal enclosures or feed, touch or chase animals without permission. Keep away from beehives and the apiary.','Keep away from irrigation channels, ponds, ditches, machinery and electric fences. Watch for uneven ground.','Minors must be supervised by an adult at all times. Never leave the path to follow GPS.','If there is an emergency or doubt, stop and alert Mercado Origen staff; contact emergency services if there is immediate danger.'],
   accept:'I have read the rules and understand this is a simulated visit only.',open:'View demonstration circuit',
-  explore:'Explore the farm',exploredesc:'These are possible educational stations. Their inclusion and access along the public route must be verified on site.',
+  explore:'Explore the farm',exploredesc:'Explore the proposed path network at your own pace. Load your KML locally to test the map. Access is not authorized.',
   map:'Map in preparation',mapdesc:'Coordinates, approved trails, exclusion zones and safety review are pending. Google Earth will be integrated after validation.',
   filter:'Filter by topic',all:'All',food:'Production',cycle:'Circularity',land:'Regeneration',edu:'Education',
   viewing:'Proposed station · Access not verified',return:'Finish demonstration',done:'Demonstration complete',donedesc:'The operational circuit ends at Mercado Origen. No visit has been recorded and no information was sent.',
@@ -419,7 +420,7 @@ function render(){
  if(state.page===0)body=`<section class="hero"><div class="hero-img" role="img" aria-label="${state.lang==='es'?'Cabras en pastoreo en Fundación Origen':'Goats grazing at Fundación Origen'}"></div><div class="hero-shade"></div><div class="hero-content"><div class="wrap"><div class="hero-kicker">${d.kicker}</div><h1 id="heading" tabindex="-1">${state.lang==='es'?'Circuito Agroecológico <em>Digital</em>':'Digital <em>Agroecological Circuit</em>'}</h1><p class="hero-sub">${d.intro}</p></div></div></section><section class="landing"><div class="wrap"><div class="demo-note" role="note">${d.banner}</div><div class="grid"><section class="option"><div class="eyebrow">${state.lang==='es'?'Sin reserva previa':'No advance booking'}</div><h2>${d.public}</h2><p>${d.publicdesc}</p><button class="btn-primary" id="start">${d.start}</button></section><section class="option"><div class="eyebrow">${state.lang==='es'?'Previa coordinación':'By arrangement'}</div><h2>${d.guided}</h2><p>${d.guideddesc}</p><a class="guided-action" href="https://granjaorigen.cl/#solicitar-visita">${d.request}</a></section></div></div></section>`;
  if(state.page===1)body=`<form class="panel" id="group"><p>${d.regdesc}</p><div class="grid"><div><label for="adults">${d.adults}</label><input id="adults" type="number" min="1" step="1" value="${state.adults}" required></div><div><label for="minors">${d.minors}</label><input id="minors" type="number" min="0" step="1" value="${state.minors}" required></div></div><p class="small">${d.groupnote}</p><p role="alert" id="error" hidden>${d.invalid}</p><div class="actions"><button type="button" class="secondary" id="back">${d.back}</button><button type="submit">${d.next}</button></div></form>`;
  if(state.page===2)body=`<section class="panel"><p>${d.protointro}</p><ul>${d.rules.map(r=>`<li>${r}</li>`).join('')}</ul><label class="check"><input type="checkbox" id="accept" ${state.accepted?'checked':''}><span>${d.accept}</span></label><div class="actions"><button class="secondary" id="back">${d.back}</button><button id="open" ${state.accepted?'':'disabled'}>${d.open}</button></div></section>`;
- if(state.page===3)body=`<p>${d.exploredesc}</p><section class="map"><h2>${d.map}</h2><p>${d.mapdesc}</p></section><section class="panel"><p class="small">${d.filter}</p><div class="filter">${['all','food','cycle','land','edu'].map(k=>`<button class="secondary" data-filter="${k}" aria-pressed="${state.filter===k}">${d[k]}</button>`).join('')}</div><div>${stations.filter(s=>state.filter==='all'||state.filter===s[0]).map(s=>`<details><summary>${s[state.lang==='es'?1:2]}</summary><p>${s[state.lang==='es'?3:4]}</p><p class="small">${d.viewing}</p></details>`).join('')}</div><div class="actions"><button class="secondary" id="back">${d.back}</button><button id="finish">${d.return}</button></div></section>`;
+ if(state.page===3)body=`<p>${d.exploredesc}</p><section class="live-map"><iframe id="origen-map" src="mapa.html?lang=${state.lang}" title="${state.lang==='es'?'Mapa georreferenciado de Granja Origen':'Georeferenced map of Granja Origen'}" allow="geolocation" loading="eager"></iframe></section><div class="actions"><button class="secondary" id="back">${d.back}</button><button id="finish">${d.return}</button></div>`;
  if(state.page===4)body=`<section class="panel"><p>${d.donedesc}</p><button id="restart">${d.restart}</button></section>`;
  el.innerHTML=state.page===0?body:`<div class="flow-wrap"><div class="demo-note" role="note">${d.banner}</div>${state.page>0&&state.page<4?`<p class="step">${d.step} ${state.page} / 3</p>`:''}<h1 id="heading" tabindex="-1">${title}</h1>${body}</div>`;
  const on=(id,event,fn)=>document.getElementById(id)?.addEventListener(event,fn);
@@ -433,6 +434,7 @@ function render(){
  on('finish','click',()=>go(4));
  on('restart','click',()=>{Object.assign(state,{adults:1,minors:0,accepted:false,filter:'all'});go(0);});
 }
+window.addEventListener('message',e=>{const frame=document.getElementById('origen-map');if(!frame||e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.type!=='origen-map-size')return;const h=Number(e.data.height);if(Number.isFinite(h)&&h>=300&&h<=4000)frame.style.height=Math.ceil(h)+'px';});
 for(const lang of ['es','en'])document.getElementById(lang).addEventListener('click',()=>{state.lang=lang;render();});
 render();
 </script>
