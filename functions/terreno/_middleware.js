@@ -151,6 +151,59 @@ async function realSync(request,url,env,path,sameOrigin){
   }catch{return json({ok:false,error:"database_unavailable"},503);}
 }
 
+// v1.6: append-only private cartographic drafts, no publishing endpoint.
+const DRAFT_TABLE="terreno_editor_versions";
+const DRAFT_MAX=300000, DRAFT_COUNT=60;
+const featureId=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(v);
+const str=(v,n)=>typeof v==="string"&&v.length<=n;
+function cleanDraft(value){
+  if(!value||value.type!=="FeatureCollection"||!Array.isArray(value.features)||value.features.length>300)return null;
+  const ids=new Set();let count=0;
+  // Prevent arbitrary geometry/properties; all geometries must remain near Pirque.
+  const coord=p=>Array.isArray(p)&&p.length===2&&finite(p[0],-70.62,-70.57)&&finite(p[1],-33.67,-33.62)&&++count<=12000;
+  const line=(a,min)=>Array.isArray(a)&&a.length>=min&&a.every(coord);
+  const ring=a=>line(a,4)&&a[0][0]===a.at(-1)[0]&&a[0][1]===a.at(-1)[1];
+  const features=[];
+  for(const f of value.features){
+    if(!f||f.type!=="Feature"||!featureId(f.id)||ids.has(f.id))return null;ids.add(f.id);
+    const p=f.properties,g=f.geometry;
+    if(!p||!g||!str(p.name,160)||!p.name.trim()||!["boundary","service","house","station","pasture","restricted","trail","risk"].includes(p.category)||!["","service","observe","restricted","guided","public"].includes(p.access??""))return null;
+    if((["boundary","restricted"].includes(p.category)&&g.type!=="Polygon")||(p.category==="trail"&&g.type!=="LineString")||(!["boundary","restricted","trail"].includes(p.category)&&g.type!=="Point"))return null;
+    if(!(g.type==="Point"?coord(g.coordinates):g.type==="LineString"?line(g.coordinates,2):g.type==="Polygon"?Array.isArray(g.coordinates)&&g.coordinates.length>0&&g.coordinates.every(ring):false))return null;
+    const prop={name:p.name,category:p.category,access:p.access??""};
+    for(const key of ["stationId","en","description","descriptionEn"]){if(p[key]!==undefined){if(!str(p[key],key.startsWith("description")?4000:160))return null;prop[key]=p[key]}}
+    for(const key of ["photoRecords","sourceRecords"]){if(p[key]!==undefined){if(!Array.isArray(p[key])||p[key].length>20||!p[key].every(validId))return null;prop[key]=[...new Set(p[key])]}}
+    features.push({type:"Feature",id:f.id,properties:prop,geometry:{type:g.type,coordinates:g.coordinates}});
+  }
+  return {type:"FeatureCollection",features};
+}
+async function editorDrafts(request,env,path,sameOrigin){
+  if(!env.TERRENO_DB)return json({ok:false,error:"not_bound"},503);
+  const root=PREFIX+"/api/editor-versions",tail=path===root?"":path.slice(root.length+1);
+  if(tail&&!/^\d{1,2}$/.test(tail))return json({ok:false,error:"not_found"},404);
+  if(!["GET","POST"].includes(request.method))return json({ok:false,error:"method_not_allowed"},405);
+  if(request.method==="POST"&&(!sameOrigin||tail))return json({ok:false,error:"not_allowed"},403);
+  const db=env.TERRENO_DB;
+  try{
+    await db.prepare("CREATE TABLE IF NOT EXISTS "+DRAFT_TABLE+" (version INTEGER PRIMARY KEY, saved TEXT NOT NULL, note TEXT NOT NULL, payload TEXT NOT NULL, bytes INTEGER NOT NULL)").run();
+    if(request.method==="GET"){
+      if(tail){const row=await db.prepare("SELECT version,saved,note,payload FROM "+DRAFT_TABLE+" WHERE version=?").bind(Number(tail)).first();return row?json({ok:true,version:row.version,saved:row.saved,note:row.note,draft:JSON.parse(row.payload)}):json({ok:false,error:"not_found"},404)}
+      const rows=await db.prepare("SELECT version,saved,note,bytes FROM "+DRAFT_TABLE+" ORDER BY version DESC").all();
+      return json({ok:true,versions:rows.results||[],limit:DRAFT_COUNT});
+    }
+    const body=await boundedJSON(request);
+    if(!body||!Number.isInteger(body.parent)||body.parent<0||body.parent>=DRAFT_COUNT||!str(body.note,250)||!body.note.trim())return json({ok:false,error:"invalid_draft"},400);
+    const draft=cleanDraft(body.draft);if(!draft)return json({ok:false,error:"invalid_geometry"},400);
+    const payload=JSON.stringify(draft),bytes=enc.encode(payload).length;
+    if(bytes>DRAFT_MAX)return json({ok:false,error:"too_large"},413);
+    // One atomic compare-and-insert; stale sessions cannot overwrite a revision.
+    const saved=new Date().toISOString(),next=body.parent+1;
+    const result=await db.prepare("INSERT INTO "+DRAFT_TABLE+" (version,saved,note,payload,bytes) SELECT ?,?,?,?,? WHERE (SELECT COALESCE(MAX(version),0) FROM "+DRAFT_TABLE+")=? AND (SELECT COUNT(*) FROM "+DRAFT_TABLE+")<?").bind(next,saved,body.note.trim(),payload,bytes,body.parent,DRAFT_COUNT).run();
+    if(!result.meta?.changes)return json({ok:false,error:"revision_conflict"},409);
+    return json({ok:true,version:next,saved});
+  }catch{return json({ok:false,error:"database_unavailable"},503)}
+}
+
 export async function onRequest(context) {
   const {request,env}=context;
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,"")||"/";
@@ -175,6 +228,7 @@ export async function onRequest(context) {
   }
   if(!auth)return api?json({ok:false,error:"unauthorized"},401):redirect(PREFIX+"/login");
   if(api) {
+    if(path===PREFIX+"/api/editor-versions"||path.startsWith(PREFIX+"/api/editor-versions/"))return editorDrafts(request,env,path,sameOrigin);
     if(path===PREFIX+"/api/real-records"||path.startsWith(PREFIX+"/api/real-records/"))return realSync(request,url,env,path,sameOrigin);
     if(path===PREFIX+"/api/demo-records"||path.startsWith(PREFIX+"/api/demo-records/"))return demoSync(request,url,env,path,sameOrigin);
     if(path!==PREFIX+"/api/status"||request.method!=="GET")return json({ok:false,error:"not_found"},404);
@@ -187,3 +241,4 @@ export async function onRequest(context) {
   for(const [name,value] of headers())h.set(name,value);
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers:h});
 }
+
